@@ -1,0 +1,567 @@
+{% extends "base.html" %}
+{% block title %}FoodBridge Home{% endblock %}
+
+{% block extra_head %}
+<style>
+  :root {
+    --ngo-yellow: #f4c430;
+    --ngo-dark: #1f2937;
+    --ngo-light: #f9fafb;
+  }
+
+  body {
+    background: var(--ngo-dark);
+  }
+
+  .home-shell {
+    min-height: 100vh;
+    background: var(--ngo-dark);
+  }
+
+  .hero-video-section {
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background:
+      linear-gradient(rgba(10, 16, 28, 0.58), rgba(10, 16, 28, 0.75)),
+      url("https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=1600&q=75")
+      center center / cover no-repeat;
+  }
+
+  .hero-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+    filter: saturate(0.95) contrast(1.02);
+    transition: opacity 0.28s ease;
+  }
+
+  .hero-video.video-pending {
+    opacity: 0;
+  }
+
+  .hero-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(160deg, rgba(12, 18, 30, 0.62), rgba(12, 18, 30, 0.8));
+    backdrop-filter: blur(1.8px);
+  }
+
+  .hero-nav {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 3;
+    padding: 20px 0;
+  }
+
+  .brand-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ngo-light);
+    text-decoration: none;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+
+  .brand-dot {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(244, 196, 48, 0.16);
+    border: 1px solid rgba(244, 196, 48, 0.45);
+    display: grid;
+    place-items: center;
+    color: var(--ngo-yellow);
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 2;
+    max-width: 840px;
+    text-align: center;
+    color: var(--ngo-light);
+    padding: 32px 18px 90px;
+  }
+
+  .hero-tag {
+    display: inline-block;
+    padding: 8px 14px;
+    border-radius: 999px;
+    margin-bottom: 18px;
+    background: rgba(244, 196, 48, 0.2);
+    border: 1px solid rgba(244, 196, 48, 0.5);
+    color: #ffe08a;
+    font-size: 0.82rem;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    animation: fadeUp 0.9s ease-out both;
+  }
+
+  .hero-title {
+    font-size: clamp(2rem, 6vw, 4.35rem);
+    line-height: 1.05;
+    margin-bottom: 16px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    animation: fadeUp 1s ease-out 0.15s both;
+  }
+
+  .hero-subtitle {
+    font-size: clamp(1rem, 2.2vw, 1.26rem);
+    color: rgba(249, 250, 251, 0.85);
+    max-width: 650px;
+    margin: 0 auto;
+    animation: fadeUp 1s ease-out 0.3s both;
+  }
+
+  .hero-actions {
+    margin-top: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    animation: fadeUp 1s ease-out 0.45s both;
+  }
+
+  .btn-ngo-primary {
+    background: var(--ngo-yellow);
+    border: 1px solid #f8dd7f;
+    color: #1a1a1a;
+    font-weight: 700;
+    border-radius: 10px;
+    padding: 12px 22px;
+    transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
+    text-decoration: none;
+  }
+
+  .btn-ngo-primary:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.04);
+    box-shadow: 0 8px 28px rgba(244, 196, 48, 0.35);
+    color: #1a1a1a;
+  }
+
+  .btn-ngo-outline {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    color: var(--ngo-light);
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 12px 22px;
+    transition: transform 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+    text-decoration: none;
+  }
+
+  .btn-ngo-outline:hover {
+    transform: translateY(-2px);
+    background: rgba(244, 196, 48, 0.14);
+    border-color: rgba(244, 196, 48, 0.65);
+    color: var(--ngo-light);
+  }
+
+  .video-toggle-btn {
+    margin-top: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    background: rgba(31, 41, 55, 0.55);
+    color: var(--ngo-light);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 0.85rem;
+    transition: background 0.2s ease;
+  }
+
+  .video-toggle-btn:hover {
+    background: rgba(31, 41, 55, 0.72);
+  }
+
+  .scroll-indicator {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+    color: rgba(249, 250, 251, 0.88);
+    text-align: center;
+    font-size: 0.78rem;
+    letter-spacing: 0.5px;
+  }
+
+  .scroll-indicator i {
+    display: block;
+    font-size: 1.3rem;
+    margin-top: 4px;
+    animation: bounceDown 1.5s ease-in-out infinite;
+  }
+
+  .video-fallback-note {
+    margin-top: 10px;
+    font-size: 0.83rem;
+    color: rgba(249, 250, 251, 0.8);
+    display: none;
+  }
+
+  .hero-video-section.video-fallback .hero-video {
+    display: none;
+  }
+
+  .hero-video-section.video-fallback .video-fallback-note {
+    display: block;
+  }
+
+  .video-debug-badge {
+    position: absolute;
+    left: 14px;
+    bottom: 16px;
+    z-index: 4;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    letter-spacing: 0.3px;
+    color: #e5e7eb;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    backdrop-filter: blur(3px);
+  }
+
+  .how-it-works {
+    background: #111827;
+    border-top: 1px solid rgba(244, 196, 48, 0.14);
+    padding: 72px 0;
+  }
+
+  .how-title {
+    color: var(--ngo-yellow);
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    font-size: 0.84rem;
+    margin-bottom: 10px;
+    font-weight: 700;
+  }
+
+  .how-heading {
+    color: var(--ngo-light);
+    font-size: clamp(1.5rem, 4vw, 2.25rem);
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+
+  .how-copy {
+    color: rgba(249, 250, 251, 0.8);
+    max-width: 680px;
+    margin: 0 auto 30px;
+  }
+
+  .player-wrap {
+    background: rgba(31, 41, 55, 0.85);
+    border: 1px solid rgba(244, 196, 48, 0.28);
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
+  }
+
+  .player-wrap video {
+    width: 100%;
+    height: auto;
+    border-radius: 12px;
+    background: #000;
+  }
+
+  @keyframes fadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes bounceDown {
+    0%, 100% { transform: translateY(0); opacity: 0.85; }
+    50% { transform: translateY(7px); opacity: 1; }
+  }
+
+  @media (max-width: 768px) {
+    .hero-nav .btn {
+      padding: 6px 12px;
+      font-size: 0.82rem;
+    }
+
+    .hero-content {
+      padding-bottom: 104px;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="home-shell">
+  <section class="hero-video-section" id="top">
+    <video
+      class="hero-video video-pending"
+      id="heroVideo"
+      autoplay
+      muted
+      loop
+      playsinline
+      preload="none"
+      data-mobile-src="{{ url_for('static', filename='media/foodbridge-hero-mobile.mp4') }}"
+      data-desktop-src="{{ url_for('static', filename='media/foodbridge-hero.mp4') }}"
+      data-remote-src="https://cdn.coverr.co/videos/coverr-volunteers-serving-food-1600282578406?download=1080p"
+      poster="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=1600&q=75"
+    >
+    </video>
+    <div class="hero-overlay"></div>
+
+    <div class="hero-nav">
+      <div class="container d-flex justify-content-between align-items-center">
+        <a href="{{ url_for('index') }}" class="brand-chip">
+          <span class="brand-dot"><i class="bi bi-heart-pulse-fill"></i></span>
+          FoodBridge
+        </a>
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('login') }}" class="btn btn-sm btn-outline-light">Sign In</a>
+          <a href="{{ url_for('register') }}" class="btn btn-sm btn-warning">Join Now</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-content container">
+      <span class="hero-tag">Community Impact Platform</span>
+      <h1 class="hero-title">Feed Hope. Reduce Waste.</h1>
+      <p class="hero-subtitle">Connecting donors with NGOs to make a real impact</p>
+      <div class="hero-actions">
+        <a href="{{ url_for('register', intent='donate_now', user_type='Donor') }}" class="btn-ngo-primary">Donate Now</a>
+        <a href="{{ url_for('login', intent='add_donation') }}" class="btn-ngo-outline">Add Donation</a>
+      </div>
+      <button id="videoToggleBtn" class="video-toggle-btn" type="button">
+        <i class="bi bi-play-circle me-1"></i>Play Video
+      </button>
+      <p class="video-fallback-note" id="videoFallbackNote">
+        Video could not autoplay on this device. Scroll down to use the full player.
+      </p>
+    </div>
+
+    <a href="#how-it-works" class="scroll-indicator text-decoration-none">
+      Scroll
+      <i class="bi bi-chevron-double-down"></i>
+    </a>
+    {% if show_debug_badge %}
+      <div class="video-debug-badge" id="videoSourceBadge">Video Source: pending</div>
+    {% endif %}
+  </section>
+
+  <section class="how-it-works" id="how-it-works">
+    <div class="container text-center">
+      <p class="how-title">See How FoodBridge Works</p>
+      <h2 class="how-heading">Real donation journeys. Real community outcomes.</h2>
+      <p class="how-copy">
+        If background autoplay is unsupported, this player keeps the storytelling experience available
+        with full controls for every device.
+      </p>
+      <div class="player-wrap">
+        <video
+          controls
+          preload="metadata"
+          poster="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=1600&q=75"
+        >
+          <source src="{{ url_for('static', filename='media/foodbridge-hero-mobile.mp4') }}" type="video/mp4" media="(max-width: 768px)">
+          <source src="{{ url_for('static', filename='media/foodbridge-hero.mp4') }}" type="video/mp4">
+          <source src="https://cdn.coverr.co/videos/coverr-volunteers-serving-food-1600282578406?download=1080p" type="video/mp4">
+          Your browser does not support HTML5 video.
+        </video>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const heroSection = document.querySelector(".hero-video-section");
+  const heroVideo = document.getElementById("heroVideo");
+  const toggleBtn = document.getElementById("videoToggleBtn");
+  const fallbackNote = document.getElementById("videoFallbackNote");
+  const showDebugBadge = {{ "true" if show_debug_badge else "false" }};
+  const debugBadge = document.getElementById("videoSourceBadge");
+  const viewportIsMobile = window.matchMedia("(max-width: 768px)").matches;
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const netInfo = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const prefersLightData = Boolean(
+    netInfo && (netInfo.saveData || ["slow-2g", "2g", "3g"].includes(netInfo.effectiveType))
+  );
+
+  const mobileSrc = heroVideo.dataset.mobileSrc;
+  const desktopSrc = heroVideo.dataset.desktopSrc;
+  const remoteSrc = heroVideo.dataset.remoteSrc;
+
+  const sourceQueue = [];
+  let isVideoInitialized = false;
+  let activeSourceIndex = -1;
+
+  function sourceLabelFromUrl(src) {
+    if (!src) return "pending";
+    if (src.includes("foodbridge-hero-mobile.mp4")) return "mobile-local";
+    if (src.includes("foodbridge-hero.mp4")) return "desktop-local";
+    if (src.includes("coverr.co")) return "remote-fallback";
+    return "custom";
+  }
+
+  function setDebugBadge(text) {
+    if (!showDebugBadge || !debugBadge) return;
+    debugBadge.textContent = `Video Source: ${text}`;
+  }
+
+  function queueSource(src) {
+    if (src && !sourceQueue.includes(src)) {
+      sourceQueue.push(src);
+    }
+  }
+
+  function buildSourceQueue() {
+    sourceQueue.length = 0;
+    const prioritizeMobile = viewportIsMobile || prefersLightData;
+
+    if (prioritizeMobile) {
+      queueSource(mobileSrc);
+      queueSource(desktopSrc);
+    } else {
+      queueSource(desktopSrc);
+      queueSource(mobileSrc);
+    }
+    queueSource(remoteSrc);
+  }
+
+  function updateToggleButton() {
+    if (!isVideoInitialized || heroVideo.paused) {
+      toggleBtn.innerHTML = '<i class="bi bi-play-circle me-1"></i>Play Video';
+      return;
+    }
+    toggleBtn.innerHTML = '<i class="bi bi-pause-circle me-1"></i>Pause Video';
+  }
+
+  function enableFallbackMode(message) {
+    heroSection.classList.add("video-fallback");
+    fallbackNote.textContent = message || "Video could not autoplay on this device. Scroll down to use the full player.";
+    fallbackNote.style.display = "block";
+    setDebugBadge("fallback-mode");
+    updateToggleButton();
+  }
+
+  function applyNextSource() {
+    activeSourceIndex += 1;
+    if (activeSourceIndex >= sourceQueue.length) {
+      return false;
+    }
+    heroVideo.src = sourceQueue[activeSourceIndex];
+    setDebugBadge(sourceLabelFromUrl(heroVideo.src));
+    heroVideo.load();
+    return true;
+  }
+
+  async function tryPlayHero() {
+    try {
+      await heroVideo.play();
+      heroVideo.classList.remove("video-pending");
+      heroSection.classList.remove("video-fallback");
+      fallbackNote.style.display = "none";
+      updateToggleButton();
+      return true;
+    } catch (error) {
+      updateToggleButton();
+      return false;
+    }
+  }
+
+  async function initializeHeroVideo({ autoplay = true } = {}) {
+    if (isVideoInitialized) {
+      if (autoplay && !prefersReducedMotion) {
+        await tryPlayHero();
+      }
+      return;
+    }
+    isVideoInitialized = true;
+    buildSourceQueue();
+
+    if (!applyNextSource()) {
+      enableFallbackMode("No video source is configured.");
+      return;
+    }
+
+    if (autoplay && !prefersReducedMotion) {
+      const started = await tryPlayHero();
+      if (!started) {
+        enableFallbackMode("Autoplay was limited. Tap Play Video to start.");
+      }
+    } else {
+      updateToggleButton();
+    }
+  }
+
+  toggleBtn.addEventListener("click", async () => {
+    if (!isVideoInitialized) {
+      await initializeHeroVideo({ autoplay: false });
+    }
+    if (heroVideo.paused) {
+      const started = await tryPlayHero();
+      if (!started) {
+        if (!applyNextSource()) {
+          enableFallbackMode("Video unavailable at the moment. Use the player below.");
+          return;
+        }
+        const fallbackStarted = await tryPlayHero();
+        if (!fallbackStarted) {
+          enableFallbackMode("Video unavailable at the moment. Use the player below.");
+        }
+      }
+    } else {
+      heroVideo.pause();
+      updateToggleButton();
+    }
+  });
+
+  heroVideo.addEventListener("error", async () => {
+    if (applyNextSource()) {
+      const started = await tryPlayHero();
+      if (!started) {
+        updateToggleButton();
+      }
+      return;
+    }
+    enableFallbackMode("Video failed to load. Please use the section below.");
+  });
+
+  heroVideo.addEventListener("pause", updateToggleButton);
+  heroVideo.addEventListener("play", updateToggleButton);
+
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          initializeHeroVideo({ autoplay: true });
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 }
+    );
+    observer.observe(heroSection);
+  } else {
+    initializeHeroVideo({ autoplay: true });
+  }
+
+  updateToggleButton();
+  setDebugBadge("pending");
+</script>
+{% endblock %}

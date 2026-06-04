@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel{% endblock %}
+
+{% block extra_head %}
+<style>
+  .admin-table-wrap {
+    background: rgba(17, 24, 39, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .table-dark {
+    --bs-table-bg: transparent;
+    --bs-table-striped-bg: rgba(51, 65, 85, 0.2);
+    --bs-table-border-color: rgba(100, 116, 139, 0.25);
+    color: var(--text-primary);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+      <p style="color:var(--accent);font-size:0.8rem;font-weight:600;letter-spacing:1px;text-transform:uppercase;" class="mb-1">Admin Panel</p>
+      <h3 class="mb-0">FoodBridge System Control</h3>
+    </div>
+    <span class="mono" style="color:var(--text-secondary);font-size:0.8rem;">{{ now.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-number">{{ users|length }}</div><div style="color:var(--text-secondary);font-size:0.8rem;">All Users</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-number">{{ donors|length }}</div><div style="color:var(--text-secondary);font-size:0.8rem;">Donors</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-number">{{ ngos|length }}</div><div style="color:var(--text-secondary);font-size:0.8rem;">NGOs</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-number">{{ donations|length }}</div><div style="color:var(--text-secondary);font-size:0.8rem;">Donations</div></div></div>
+  </div>
+
+  <div class="admin-table-wrap mb-4">
+    <h5 class="mb-3">Users</h5>
+    <div class="table-responsive">
+      <table class="table table-dark table-striped align-middle">
+        <thead>
+          <tr>
+            <th>ID</th><th>Name</th><th>Username</th><th>Email</th><th>Mobile</th><th>Type</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td>{{ u.id }}</td>
+            <td>{{ u.organization_name }}</td>
+            <td>{{ u.username }}</td>
+            <td>{{ u.email }}</td>
+            <td>{{ u.mobile_number or '-' }}</td>
+            <td>{{ u.user_type }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('admin_delete_user', user_id=u.id) }}" onsubmit="return confirm('Delete this user and related records?');">
+                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="admin-table-wrap">
+    <h5 class="mb-3">Donations</h5>
+    <div class="table-responsive">
+      <table class="table table-dark table-striped align-middle">
+        <thead>
+          <tr>
+            <th>ID</th><th>Food</th><th>Quantity</th><th>Expiry</th><th>Status</th><th>Donor</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in donations %}
+          <tr>
+            <td>{{ d.id }}</td>
+            <td>{{ d.food_type }}</td>
+            <td>{{ d.quantity }}</td>
+            <td>{{ d.expiry_at.strftime('%Y-%m-%d %H:%M') if d.expiry_at else d.expiry_time }}</td>
+            <td>{{ d.status }}</td>
+            <td>{{ d.donor.organization_name if d.donor else '-' }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('admin_delete_donation', donation_id=d.id) }}" onsubmit="return confirm('Delete this donation?');">
+                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,186 @@
+{% extends 'base.html' %}
+{% block title %}Register{% endblock %}
+
+{% block extra_head %}
+<style>
+  .auth-wrapper {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 16px;
+    position: relative;
+  }
+  .auth-wrapper::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse 70% 70% at 70% 40%, rgba(52,152,219,0.07) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 60% at 10% 80%, rgba(0,212,170,0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .auth-card {
+    background: rgba(22,27,34,0.94);
+    border: 1px solid rgba(48,54,61,0.8);
+    border-radius: 16px;
+    padding: 36px;
+    width: 100%;
+    max-width: 520px;
+    position: relative;
+    z-index: 1;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 0 80px rgba(0,0,0,0.5);
+  }
+  .auth-card::before {
+    content: '';
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 60%; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+  .type-selector { display: flex; gap: 10px; }
+  .type-btn {
+    flex: 1;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .type-btn.active, .type-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .type-btn .type-icon { font-size: 1.4rem; display: block; margin-bottom: 4px; }
+  #location-status { font-size: 0.78rem; margin-top: 6px; }
+  .location-detecting { color: var(--accent); }
+  .location-denied { color: var(--warning); }
+  .location-success { color: #2ecc71; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="text-center mb-4">
+      <div style="font-size:2rem;margin-bottom:8px;">🌿</div>
+      <h1 style="font-size:1.5rem;font-weight:700;">Join FoodBridge</h1>
+      <p style="color:var(--text-secondary);font-size:0.875rem;">Create your account to get started</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('register') }}" id="registerForm">
+      <input type="hidden" name="intent" value="{{ intent or '' }}"/>
+      <!-- User Type -->
+      <div class="mb-4">
+        <label class="form-label">I am a...</label>
+        <div class="type-selector">
+          <div class="type-btn {% if (preselected_user_type or 'Donor') == 'Donor' %}active{% endif %}" id="donorBtn" onclick="setType('Donor')">
+            <span class="type-icon">🍽️</span>Food Donor
+          </div>
+          <div class="type-btn {% if (preselected_user_type or 'Donor') == 'NGO' %}active{% endif %}" id="ngoBtn" onclick="setType('NGO')">
+            <span class="type-icon">🤝</span>NGO / Collector
+          </div>
+        </div>
+        <input type="hidden" name="user_type" id="userTypeInput" value="{{ preselected_user_type or 'Donor' }}"/>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label"><i class="bi bi-building me-1"></i>Organization / Full Name</label>
+          <input type="text" name="organization_name" class="form-control" placeholder="e.g. Sunrise Restaurant / Jane Doe" required/>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label"><i class="bi bi-person me-1"></i>Username</label>
+          <input type="text" name="username" class="form-control" placeholder="Choose a username" required/>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label"><i class="bi bi-envelope me-1"></i>Email Address</label>
+          <input type="email" name="email" class="form-control" placeholder="your@email.com" required/>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label"><i class="bi bi-phone me-1"></i>Mobile Number</label>
+          <input type="text" name="mobile_number" class="form-control" placeholder="+91XXXXXXXXXX"/>
+        </div>
+        <div class="col-12">
+          <label class="form-label"><i class="bi bi-lock me-1"></i>Password</label>
+          <input type="password" name="password" class="form-control" placeholder="Create a strong password" required/>
+        </div>
+        <div class="col-12">
+          <label class="form-label"><i class="bi bi-geo-alt me-1"></i>Location</label>
+          <input type="text" name="location_text" id="locationText" class="form-control" placeholder="Detecting your location..." readonly/>
+          <input type="hidden" name="latitude" id="latInput"/>
+          <input type="hidden" name="longitude" id="lngInput"/>
+          <div id="location-status" class="location-detecting">
+            <span class="pulse">●</span> Detecting your location...
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-accent w-100 py-2 mt-4">
+        <i class="bi bi-person-plus me-2"></i>Create Account
+      </button>
+    </form>
+
+    <div class="text-center mt-3" style="color:var(--text-secondary);font-size:0.875rem;">
+      Already have an account?
+      <a href="{{ url_for('login') }}" style="color:var(--accent);text-decoration:none;font-weight:500;"> Sign in</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function setType(type) {
+  document.getElementById('userTypeInput').value = type;
+  document.getElementById('donorBtn').classList.toggle('active', type === 'Donor');
+  document.getElementById('ngoBtn').classList.toggle('active', type === 'NGO');
+}
+
+// Geolocation
+window.addEventListener('load', () => {
+  const statusEl = document.getElementById('location-status');
+  const locText = document.getElementById('locationText');
+  const latInput = document.getElementById('latInput');
+  const lngInput = document.getElementById('lngInput');
+
+  if (!navigator.geolocation) {
+    statusEl.className = 'location-denied';
+    statusEl.innerHTML = '⚠ Geolocation not supported. Please type your location.';
+    locText.removeAttribute('readonly');
+    locText.placeholder = 'Enter your city/address manually';
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      latInput.value = lat;
+      lngInput.value = lng;
+      locText.value = `${lat}, ${lng}`;
+      statusEl.className = 'location-success';
+      statusEl.innerHTML = '✓ Location detected successfully';
+
+      // Reverse geocode with nominatim
+      fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`)
+        .then(r => r.json())
+        .then(d => {
+          if (d && d.display_name) {
+            const parts = d.display_name.split(',');
+            locText.value = parts.slice(0, 3).join(',').trim();
+          }
+        }).catch(() => {});
+    },
+    (err) => {
+      statusEl.className = 'location-denied';
+      statusEl.innerHTML = '⚠ Permission denied. Please enter your location manually.';
+      locText.removeAttribute('readonly');
+      locText.placeholder = 'Enter your city or address';
+    },
+    { timeout: 10000 }
+  );
+});
+</script>
+{% endblock %}
+

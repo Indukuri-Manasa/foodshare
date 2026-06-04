@@ -1,0 +1,417 @@
+{% extends "base.html" %}
+{% block title %}NGO Dashboard{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+  .dash-hero { background: linear-gradient(135deg, rgba(52,152,219,0.08) 0%, transparent 60%); border-bottom: 1px solid var(--border); padding: 32px 0; }
+  .donation-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 20px; transition: all 0.2s; }
+  .donation-card:hover { border-color: rgba(0,212,170,0.35); transform: translateY(-1px); }
+  .nav-pills .nav-link { color: var(--text-secondary); border-radius: 8px; font-size: 0.875rem; padding: 8px 16px; }
+  .nav-pills .nav-link.active { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(0,212,170,0.3); }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
+  .collect-btn { font-size: 0.8rem; padding: 6px 14px; }
+  #routeMap { width: 100%; height: 340px; border-radius: 12px; border: 1px solid var(--border); }
+  .distance-badge { background: rgba(52,152,219,0.2); color: #7ec8ff; border: 1px solid rgba(52,152,219,0.35); border-radius: 999px; padding: 4px 10px; font-size: 0.75rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dash-hero">
+  <div class="container">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+      <div>
+        <p style="color:#3498db;font-size:0.8rem;font-weight:600;letter-spacing:1px;text-transform:uppercase;" class="mb-1">NGO Dashboard</p>
+        <h2 style="font-weight:700;font-size:1.75rem;" class="mb-1">{{ user.organization_name }}</h2>
+        <p style="color:var(--text-secondary);font-size:0.875rem;" class="mb-0">
+          <i class="bi bi-geo-alt me-1"></i><span id="ngoLocationText">{{ user.location_text or "Location not set" }}</span>
+        </p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="btn btn-outline-accent" id="updateLocationBtn">
+          <i class="bi bi-crosshair me-2"></i>Update Location
+        </button>
+        <button class="btn btn-outline-accent" id="startTrackingBtn">
+          <i class="bi bi-broadcast-pin me-2"></i>Start Tracking
+        </button>
+        <button class="btn btn-outline-accent" id="stopTrackingBtn" disabled>
+          <i class="bi bi-stop-circle me-2"></i>Stop Tracking
+        </button>
+      </div>
+    </div>
+    <p id="locationStatus" style="font-size:0.8rem;color:var(--text-secondary);" class="mt-2 mb-0"></p>
+  </div>
+</div>
+
+<div class="container py-4">
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-number">{{ available|length }}</div>
+        <div style="color:var(--text-secondary);font-size:0.8rem;margin-top:4px;">Available Now</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-number">{{ collected|length }}</div>
+        <div style="color:var(--text-secondary);font-size:0.8rem;margin-top:4px;">You Collected</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-number">{{ available|selectattr("distance_km","ne",none)|list|length }}</div>
+        <div style="color:var(--text-secondary);font-size:0.8rem;margin-top:4px;">With Distance</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-number mono">{{ user.created_at.strftime("%b %y") }}</div>
+        <div style="color:var(--text-secondary);font-size:0.8rem;margin-top:4px;">Member Since</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-dark p-3 mb-4">
+    <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
+      <h5 class="mb-0">Route Map</h5>
+      <div class="d-flex align-items-center gap-2">
+        <select id="transportMode" class="form-select form-select-sm" style="min-width:150px;">
+          <option value="driving">Driving</option>
+          <option value="walking">Walking</option>
+          <option value="bicycling">Bike</option>
+          <option value="transit">Transit</option>
+        </select>
+        <button id="openSelectedMapsBtn" type="button" class="btn btn-outline-accent btn-sm" disabled>
+          <i class="bi bi-geo-alt me-1"></i>Open Navigation
+        </button>
+      </div>
+    </div>
+    <div id="routeMap"></div>
+    <p id="routeInfo" style="font-size:0.82rem;color:var(--text-secondary);" class="mb-0 mt-2">
+      Choose a donation and click "Show Route" to preview route inside dashboard.
+    </p>
+  </div>
+
+  <ul class="nav nav-pills gap-2 mb-4">
+    <li class="nav-item">
+      <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#availableTab">
+        <i class="bi bi-grid me-1"></i>Available (nearest first)
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-bs-toggle="pill" data-bs-target="#collectedTab">
+        <i class="bi bi-check2-all me-1"></i>Collected by Me
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="availableTab">
+      {% if available %}
+        <div class="row g-3">
+          {% for d in available %}
+          <div class="col-md-6 col-lg-4">
+            <div class="donation-card h-100">
+              <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                  <h6 style="font-weight:600;margin-bottom:4px;">{{ d.food_type }}</h6>
+                  <div style="color:var(--text-secondary);font-size:0.8rem;">{{ d.donor.organization_name }}</div>
+                </div>
+                <span class="badge-available">Available</span>
+              </div>
+              <div style="font-size:0.85rem;color:var(--text-secondary);" class="mb-3">
+                <div class="mb-1"><i class="bi bi-box-seam me-2" style="color:var(--accent);"></i>{{ d.quantity }}</div>
+                <div class="mb-1"><i class="bi bi-clock me-2" style="color:var(--accent);"></i>Expires: {{ d.display_expiry if d.display_expiry else d.expiry_time }}</div>
+                <div class="mb-1"><i class="bi bi-geo-alt me-2" style="color:var(--accent);"></i>{{ d.pickup_location }}</div>
+                <div class="mb-1">
+                  {% if d.distance_km is not none %}
+                    <span class="distance-badge">{{ d.distance_km }} km away</span>
+                  {% else %}
+                    <span style="font-size:0.75rem;">Distance unavailable (missing coordinates)</span>
+                  {% endif %}
+                </div>
+                <div class="mt-2 mono" style="font-size:0.75rem;color:var(--border);border-top:1px solid var(--border);padding-top:8px;">
+                  Posted {{ d.created_at.strftime("%d %b | %H:%M") }}
+                </div>
+              </div>
+
+              <div class="d-flex gap-2 mb-2">
+                {% if d.route_lat is not none and d.route_lng is not none %}
+                  <button
+                    type="button"
+                    class="btn btn-outline-accent btn-sm flex-grow-1 show-route-btn"
+                    data-lat="{{ d.route_lat }}"
+                    data-lng="{{ d.route_lng }}"
+                    data-food="{{ d.food_type }}"
+                    data-donor="{{ d.donor.organization_name }}"
+                  >
+                    <i class="bi bi-signpost-2 me-1"></i>Show Route
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline-accent btn-sm flex-grow-1 navigate-btn"
+                    data-lat="{{ d.route_lat }}"
+                    data-lng="{{ d.route_lng }}"
+                  >
+                    <i class="bi bi-geo me-1"></i>Navigate
+                  </button>
+                {% else %}
+                  <button type="button" class="btn btn-outline-accent btn-sm w-100" disabled>No coordinates for route</button>
+                {% endif %}
+              </div>
+
+              <form method="POST" action="{{ url_for("collect_donation", donation_id=d.id) }}" onsubmit="return confirm('Mark this donation as collected?')">
+                <button type="submit" class="btn btn-accent w-100 collect-btn">
+                  <i class="bi bi-check2-circle me-1"></i>Mark as Collected
+                </button>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="card-dark">
+          <div class="empty-state">
+            <div style="font-size:3.5rem;opacity:0.5;" class="mb-3"><i class="bi bi-inbox"></i></div>
+            <h5 style="font-weight:600;margin-bottom:8px;">No donations available</h5>
+            <p style="font-size:0.875rem;">Check back soon for new donor updates.</p>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="tab-pane fade" id="collectedTab">
+      {% if collected %}
+        <div class="row g-3">
+          {% for d in collected %}
+          <div class="col-md-6 col-lg-4">
+            <div class="donation-card h-100" style="opacity:0.85;">
+              <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                  <h6 style="font-weight:600;margin-bottom:4px;">{{ d.food_type }}</h6>
+                  <div style="color:var(--text-secondary);font-size:0.8rem;">{{ d.donor.organization_name }}</div>
+                </div>
+                <span class="badge-collected">Collected</span>
+              </div>
+              <div style="font-size:0.85rem;color:var(--text-secondary);">
+                <div class="mb-1"><i class="bi bi-box-seam me-2"></i>{{ d.quantity }}</div>
+                <div class="mb-1"><i class="bi bi-geo-alt me-2"></i>{{ d.pickup_location }}</div>
+                <div class="mono" style="font-size:0.75rem;color:var(--border);border-top:1px solid var(--border);padding-top:8px;margin-top:8px;">
+                  {{ d.created_at.strftime("%d %b %Y | %H:%M") }}
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="card-dark">
+          <div class="empty-state">
+            <div style="font-size:3.5rem;opacity:0.5;" class="mb-3"><i class="bi bi-archive"></i></div>
+            <h5 style="font-weight:600;margin-bottom:8px;">No collections yet</h5>
+            <p style="font-size:0.875rem;">Collected donations will appear here.</p>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+let ngoLat = {{ user.latitude|tojson }};
+let ngoLng = {{ user.longitude|tojson }};
+let trackingWatchId = null;
+let ngoMarker = null;
+let donationMarker = null;
+let routeLine = null;
+let selectedDestination = null;
+
+const statusEl = document.getElementById("locationStatus");
+const ngoLocationEl = document.getElementById("ngoLocationText");
+const routeInfoEl = document.getElementById("routeInfo");
+const transportModeSelect = document.getElementById("transportMode");
+const openSelectedMapsBtn = document.getElementById("openSelectedMapsBtn");
+
+const map = L.map("routeMap");
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  attribution: "&copy; OpenStreetMap contributors"
+}).addTo(map);
+
+if (ngoLat !== null && ngoLng !== null) {
+  map.setView([ngoLat, ngoLng], 12);
+  ngoMarker = L.marker([ngoLat, ngoLng]).addTo(map).bindPopup("Your current NGO location");
+} else {
+  map.setView([20.5937, 78.9629], 4);
+}
+
+async function reverseGeocode(lat, lng) {
+  try {
+    const response = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+    const data = await response.json();
+    return data && data.display_name ? data.display_name : `${lat}, ${lng}`;
+  } catch (error) {
+    return `${lat}, ${lng}`;
+  }
+}
+
+async function pushLocation(latitude, longitude, messagePrefix) {
+  const readable = await reverseGeocode(latitude, longitude);
+  const travelMode = transportModeSelect.value || "driving";
+  const response = await fetch("{{ url_for('update_location') }}", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ latitude, longitude, location_text: readable, travel_mode: travelMode })
+  });
+  const payload = await response.json();
+  if (!response.ok || !payload.ok) {
+    throw new Error(payload.error || "Unable to update location");
+  }
+  ngoLat = payload.latitude;
+  ngoLng = payload.longitude;
+  ngoLocationEl.textContent = payload.location_text;
+  statusEl.style.color = "#2ecc71";
+  statusEl.innerHTML = `${messagePrefix} ${new Date().toLocaleTimeString()} - <a href="${payload.maps_link || '#'}" target="_blank" rel="noopener">Open in Maps</a>`;
+
+  if (ngoMarker) {
+    ngoMarker.setLatLng([ngoLat, ngoLng]);
+  } else {
+    ngoMarker = L.marker([ngoLat, ngoLng]).addTo(map);
+  }
+  ngoMarker.bindPopup("Your current NGO location");
+}
+
+function clearRouteGraphics() {
+  if (donationMarker) {
+    map.removeLayer(donationMarker);
+    donationMarker = null;
+  }
+  if (routeLine) {
+    map.removeLayer(routeLine);
+    routeLine = null;
+  }
+}
+
+function renderRoute(donationLat, donationLng, food, donor) {
+  if (ngoLat === null || ngoLng === null) {
+    statusEl.style.color = "#ffa502";
+    statusEl.textContent = "Set your NGO location first to show route.";
+    return;
+  }
+
+  clearRouteGraphics();
+  if (!ngoMarker) {
+    ngoMarker = L.marker([ngoLat, ngoLng]).addTo(map).bindPopup("Your current NGO location");
+  } else {
+    ngoMarker.setLatLng([ngoLat, ngoLng]);
+  }
+
+  donationMarker = L.marker([donationLat, donationLng]).addTo(map).bindPopup(`Donation: ${food}<br>Donor: ${donor}`);
+  routeLine = L.polyline([[ngoLat, ngoLng], [donationLat, donationLng]], { color: "#00d4aa", weight: 4 }).addTo(map);
+  map.fitBounds(routeLine.getBounds(), { padding: [40, 40] });
+  routeInfoEl.textContent = `Showing route to "${food}" from ${donor}.`;
+  selectedDestination = { lat: donationLat, lng: donationLng };
+  openSelectedMapsBtn.disabled = false;
+}
+
+function openGoogleMaps(lat, lng) {
+  const mode = transportModeSelect.value || "driving";
+  const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=${mode}`;
+  window.open(mapsUrl, "_blank", "noopener");
+}
+
+document.getElementById("updateLocationBtn").addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    statusEl.style.color = "#ffa502";
+    statusEl.textContent = "Geolocation is not supported.";
+    return;
+  }
+  statusEl.style.color = "var(--text-secondary)";
+  statusEl.textContent = "Fetching current location...";
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      pushLocation(pos.coords.latitude, pos.coords.longitude, "Location updated at")
+        .catch((error) => {
+          statusEl.style.color = "#ff6b81";
+          statusEl.textContent = error.message;
+        });
+    },
+    () => {
+      statusEl.style.color = "#ff6b81";
+      statusEl.textContent = "Location permission denied.";
+    },
+    { enableHighAccuracy: true, timeout: 12000 }
+  );
+});
+
+document.getElementById("startTrackingBtn").addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    statusEl.style.color = "#ffa502";
+    statusEl.textContent = "Geolocation is not supported.";
+    return;
+  }
+  if (trackingWatchId !== null) {
+    return;
+  }
+
+  statusEl.style.color = "var(--text-secondary)";
+  statusEl.textContent = "Live tracking started.";
+  trackingWatchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      pushLocation(pos.coords.latitude, pos.coords.longitude, "Tracking update at")
+        .catch((error) => {
+          statusEl.style.color = "#ff6b81";
+          statusEl.textContent = error.message;
+        });
+    },
+    () => {
+      statusEl.style.color = "#ff6b81";
+      statusEl.textContent = "Tracking permission denied.";
+    },
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+  );
+
+  document.getElementById("startTrackingBtn").disabled = true;
+  document.getElementById("stopTrackingBtn").disabled = false;
+});
+
+document.getElementById("stopTrackingBtn").addEventListener("click", () => {
+  if (trackingWatchId !== null) {
+    navigator.geolocation.clearWatch(trackingWatchId);
+    trackingWatchId = null;
+  }
+  statusEl.style.color = "var(--text-secondary)";
+  statusEl.textContent = "Live tracking stopped.";
+  document.getElementById("startTrackingBtn").disabled = false;
+  document.getElementById("stopTrackingBtn").disabled = true;
+});
+
+document.querySelectorAll(".show-route-btn").forEach((button) => {
+  button.addEventListener("click", () => {
+    const donationLat = Number(button.dataset.lat);
+    const donationLng = Number(button.dataset.lng);
+    const food = button.dataset.food;
+    const donor = button.dataset.donor;
+    renderRoute(donationLat, donationLng, food, donor);
+  });
+});
+
+document.querySelectorAll(".navigate-btn").forEach((button) => {
+  button.addEventListener("click", () => {
+    const lat = Number(button.dataset.lat);
+    const lng = Number(button.dataset.lng);
+    openGoogleMaps(lat, lng);
+  });
+});
+
+openSelectedMapsBtn.addEventListener("click", () => {
+  if (!selectedDestination) {
+    return;
+  }
+  openGoogleMaps(selectedDestination.lat, selectedDestination.lng);
+});
+</script>
+{% endblock %}

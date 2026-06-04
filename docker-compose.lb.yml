@@ -1,0 +1,100 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: foodbridge-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  app1:
+    build: .
+    container_name: foodbridge-app1
+    environment:
+      APP_ENV: development
+      FLASK_DEBUG: "false"
+      FLASK_RUN_HOST: 0.0.0.0
+      PORT: "5000"
+      FLASK_SECRET_KEY: foodbridge-local-dev-secret
+      DATABASE_URL: sqlite:////data/foodbridge.db
+      SESSION_COOKIE_SECURE: "false"
+      REMEMBER_COOKIE_SECURE: "false"
+      TRUST_PROXY_HEADERS: "true"
+      REQUIRE_LOCATION: "false"
+      ALLOW_INSECURE_LOCATION_BYPASS: "true"
+      ENABLE_EXPIRY_SCHEDULER: "false"
+      INSTANCE_ID: app1
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      REDIS_TASK_QUEUE: task_queue
+      APP_LOG_FILE: logs/app.log
+    volumes:
+      - app_data:/data
+      - ./logs:/app/logs
+      - ./static/uploads/profiles:/app/static/uploads/profiles
+    depends_on:
+      - redis
+
+  app2:
+    build: .
+    container_name: foodbridge-app2
+    environment:
+      APP_ENV: development
+      FLASK_DEBUG: "false"
+      FLASK_RUN_HOST: 0.0.0.0
+      PORT: "5000"
+      FLASK_SECRET_KEY: foodbridge-local-dev-secret
+      DATABASE_URL: sqlite:////data/foodbridge.db
+      SESSION_COOKIE_SECURE: "false"
+      REMEMBER_COOKIE_SECURE: "false"
+      TRUST_PROXY_HEADERS: "true"
+      REQUIRE_LOCATION: "false"
+      ALLOW_INSECURE_LOCATION_BYPASS: "true"
+      ENABLE_EXPIRY_SCHEDULER: "false"
+      INSTANCE_ID: app2
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      REDIS_TASK_QUEUE: task_queue
+      APP_LOG_FILE: logs/app.log
+    volumes:
+      - app_data:/data
+      - ./logs:/app/logs
+      - ./static/uploads/profiles:/app/static/uploads/profiles
+    depends_on:
+      - redis
+
+  worker:
+    build: .
+    container_name: foodbridge-worker
+    command: ["python", "worker.py"]
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      REDIS_TASK_QUEUE: task_queue
+      WORKER_POLL_SECONDS: "2"
+      APP_LOG_FILE: logs/app.log
+      INSTANCE_ID: worker
+    volumes:
+      - ./logs:/app/logs
+      - app_data:/data
+    depends_on:
+      - redis
+
+  lb:
+    image: nginx:1.27-alpine
+    container_name: foodbridge-lb
+    ports:
+      - "8080:80"
+    volumes:
+      - ./docker/nginx/foodbridge-lb.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app1
+      - app2
+
+volumes:
+  redis_data:
+  app_data:

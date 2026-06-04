@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% block title %}NGO Dashboard{% endblock %}
+
+{% block extra_head %}
+<style>
+  .dash-hero { background: linear-gradient(135deg, rgba(52,152,219,0.08) 0%, transparent 60%); border-bottom: 1px solid var(--border); padding: 32px 0; }
+  .donation-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 20px; transition: all 0.2s; }
+  .donation-card:hover { border-color: rgba(0,212,170,0.35); transform: translateY(-1px); }
+  .nav-pills .nav-link { color: var(--text-secondary); border-radius: 8px; font-size: 0.875rem; padding: 8px 16px; }
+  .nav-pills .nav-link.active { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(0,212,170,0.3); }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
+  .empty-state .empty-icon { font-size: 3.5rem; margin-bottom: 16px; opacity: 0.5; }
+  .collect-btn { font-size: 0.8rem; padding: 6px 14px; }
+  .ticker { animation: none; }
+  .new-badge { background: rgba(0,212,170,0.15); color: var(--accent); border-radius: 4px; font-size:0.65rem; padding: 2px 7px; font-weight:600; margin-left:6px; vertical-align: middle; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dash-hero">
+  <div class="container">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+      <div>
+        <p style="color:#3498db;font-size:0.8rem;font-weight:600;letter-spacing:1px;text-transform:uppercase;" class="mb-1">NGO Dashboard</p>
+        <h2 style="font-weight:700;font-size:1.75rem;" class="mb-1">{{ user.organization_name }}</h2>
+        <p style="color:var(--text-secondary);font-size:0.875rem;"><i class="bi bi-geo-alt me-1"></i>{{ user.location_text or 'Location not set' }}</p>
+      </div>
+      <div class="text-end">
+        <div style="color:var(--accent);font-size:1.8rem;font-weight:700;" class="mono">{{ available|length }}</div>
+        <div style="color:var(--text-secondary);font-size:0.8rem;">Donations Available</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container py-4">
+  <!-- Stats -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-number">{{ available|length }}</div>
+        <div style="color:var(--text-secondary);font-size:0.8rem;margin-top:4px;">Available Now</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-number">{{ collected|length }}</div>
+        <div style="color:var(--text-secondary);font-size:0.8rem;margin-top:4px;">You Collected</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-number">{{ available|length + collected|length }}</div>
+        <div style="color:var(--text-secondary);font-size:0.8rem;margin-top:4px;">Total Seen</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-number mono">{{ user.created_at.strftime('%b %y') }}</div>
+        <div style="color:var(--text-secondary);font-size:0.8rem;margin-top:4px;">Member Since</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <ul class="nav nav-pills gap-2 mb-4">
+    <li class="nav-item">
+      <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#availableTab">
+        <i class="bi bi-grid me-1"></i>Available
+        {% if available %}<span class="new-badge">{{ available|length }}</span>{% endif %}
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-bs-toggle="pill" data-bs-target="#collectedTab">
+        <i class="bi bi-check2-all me-1"></i>Collected by Me
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- Available -->
+    <div class="tab-pane fade show active" id="availableTab">
+      {% if available %}
+        <div class="row g-3">
+          {% for d in available %}
+          <div class="col-md-6 col-lg-4">
+            <div class="donation-card h-100">
+              <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                  <h6 style="font-weight:600;margin-bottom:4px;">{{ d.food_type }}</h6>
+                  <div style="color:var(--text-secondary);font-size:0.8rem;">{{ d.donor.organization_name }}</div>
+                </div>
+                <span class="badge-available">Available</span>
+              </div>
+              <div style="font-size:0.85rem;color:var(--text-secondary);" class="mb-3">
+                <div class="mb-1"><i class="bi bi-box-seam me-2" style="color:var(--accent);"></i>{{ d.quantity }}</div>
+                <div class="mb-1"><i class="bi bi-clock me-2" style="color:var(--accent);"></i>Expires: {{ d.expiry_time }}</div>
+                <div class="mb-1"><i class="bi bi-geo-alt me-2" style="color:var(--accent);"></i>{{ d.pickup_location }}</div>
+                <div class="mt-2 mono" style="font-size:0.75rem;color:var(--border);border-top:1px solid var(--border);padding-top:8px;">
+                  Posted {{ d.created_at.strftime('%d %b · %H:%M') }}
+                </div>
+              </div>
+              <form method="POST" action="{{ url_for('collect_donation', donation_id=d.id) }}" onsubmit="return confirm('Mark this donation as collected?')">
+                <button type="submit" class="btn btn-accent w-100 collect-btn">
+                  <i class="bi bi-check2-circle me-1"></i>Mark as Collected
+                </button>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="card-dark">
+          <div class="empty-state">
+            <div class="empty-icon">🍽️</div>
+            <h5 style="font-weight:600;margin-bottom:8px;">No donations available</h5>
+            <p style="font-size:0.875rem;">Check back soon — donors will post food listings here.</p>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Collected -->
+    <div class="tab-pane fade" id="collectedTab">
+      {% if collected %}
+        <div class="row g-3">
+          {% for d in collected %}
+          <div class="col-md-6 col-lg-4">
+            <div class="donation-card h-100" style="opacity:0.8;">
+              <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                  <h6 style="font-weight:600;margin-bottom:4px;">{{ d.food_type }}</h6>
+                  <div style="color:var(--text-secondary);font-size:0.8rem;">{{ d.donor.organization_name }}</div>
+                </div>
+                <span class="badge-collected">Collected</span>
+              </div>
+              <div style="font-size:0.85rem;color:var(--text-secondary);">
+                <div class="mb-1"><i class="bi bi-box-seam me-2"></i>{{ d.quantity }}</div>
+                <div class="mb-1"><i class="bi bi-geo-alt me-2"></i>{{ d.pickup_location }}</div>
+                <div class="mono" style="font-size:0.75rem;color:var(--border);border-top:1px solid var(--border);padding-top:8px;margin-top:8px;">
+                  {{ d.created_at.strftime('%d %b %Y · %H:%M') }}
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="card-dark">
+          <div class="empty-state">
+            <div class="empty-icon">📦</div>
+            <h5 style="font-weight:600;margin-bottom:8px;">No collections yet</h5>
+            <p style="font-size:0.875rem;">Donations you collect will appear here for your records.</p>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Auto-refresh available donations every 60s
+setInterval(() => { location.reload(); }, 60000);
+</script>
+{% endblock %}

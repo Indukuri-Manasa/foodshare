@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Location Required{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-6">
+      <div class="card-dark p-4 p-md-5 text-center">
+        <div style="font-size:2.6rem;color:var(--accent);" class="mb-2">
+          <i class="bi bi-geo-alt-fill"></i>
+        </div>
+        <h3 class="mb-2">Location Required</h3>
+        <p style="color:var(--text-secondary);" class="mb-4">
+          FoodBridge needs your current location to match nearby donations and open navigation routes.
+          Please allow location access to continue.
+        </p>
+
+        <div class="d-grid gap-2">
+          <button id="grantLocationBtn" class="btn btn-accent">
+            <i class="bi bi-crosshair me-2"></i>Grant Location Access
+          </button>
+          <a href="{{ url_for('logout') }}" class="btn btn-outline-accent">Logout</a>
+        </div>
+
+        <p id="locStatus" class="mt-3 mb-0" style="font-size:0.9rem;color:var(--text-secondary);"></p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const statusEl = document.getElementById("locStatus");
+const nextUrl = {{ next_url|tojson }};
+
+document.getElementById("grantLocationBtn").addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    statusEl.style.color = "#fca5a5";
+    statusEl.textContent = "Geolocation is not supported in this browser.";
+    return;
+  }
+  statusEl.style.color = "var(--text-secondary)";
+  statusEl.textContent = "Requesting location...";
+
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      try {
+        const response = await fetch("{{ url_for('update_location') }}", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude
+          })
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) {
+          throw new Error(payload.error || "Unable to update location.");
+        }
+        statusEl.style.color = "#86efac";
+        statusEl.textContent = "Location updated. Redirecting...";
+        window.location.href = nextUrl;
+      } catch (error) {
+        statusEl.style.color = "#fca5a5";
+        statusEl.textContent = error.message;
+      }
+    },
+    () => {
+      statusEl.style.color = "#fca5a5";
+      statusEl.textContent = "Location permission denied.";
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+});
+</script>
+{% endblock %}

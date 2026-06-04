@@ -1,0 +1,4 @@
+flask==2.2.5
+flask-sqlalchemy==2.5.1
+werkzeug==2.2.3
+sqlalchemy==1.4.46
